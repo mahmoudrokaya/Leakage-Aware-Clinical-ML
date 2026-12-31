@@ -1,0 +1,314 @@
+{
+  "protocol_id": "LOCAL-V1",
+  "phase": "09.1",
+  "status": "PRE_SPECIFIED_PENDING_REUSE_CONFIRMATION",
+  "model_training_performed": false,
+  "purpose": "Secondary within-cohort verification of clinical ML integrity framework; not independent external validation of HRS/UCI/NHANES models, not prospective mortality prediction.",
+  "authorization_gate": {
+    "documented_original_irb": "HAP-02-T-067",
+    "approval_number": "536",
+    "original_source_doi": "10.1166/mex.2022.2168",
+    "require_before_execution": "Investigators confirm original approval or subsequent authorization covers this secondary analysis and record any applicable consent waiver or exemption; do not infer waiver from de-identification.",
+    "public_release": "Separate gate; no participant-level data or predictions in public reports; publication requires permission and privacy assessment."
+  },
+  "source": {
+    "relative_path": "Data/HFAGM/raw/covid_clinical.xlsx",
+    "sha256": "1019bcb1cee33495a86f6eff2565952cf24e3899388e776ba1925e27944924a7",
+    "worksheet_index": 0,
+    "expected_records": 193,
+    "expected_columns": 55,
+    "expected_unique_recorded_ids": 193,
+    "expected_positive": 93,
+    "expected_negative": 100,
+    "outcome_column": "Class",
+    "outcome_map": {
+      "recovered": 0,
+      "deceased": 1
+    },
+    "identifier_column": "patient_id",
+    "historical_augmented_doi": "10.34740/kaggle/dsv/13825279",
+    "historical_augmented_rows": 6000,
+    "historic_augmentation_use": "EXCLUDED; no derived/preprocessed/balanced representations used",
+    "sampling_limit": "Selected recovered/deceased records; class proportion is a sample fraction, not hospital mortality prevalence. Exact predictor timing relative to outcome not documented."
+  },
+  "feature_policy": {
+    "primary": {
+      "name": "retrospective_clinical",
+      "selection": "All physical columns except identifier, outcome, Nationality and both unresolved SGOT (AST) fields; 50 predictors (Age, Gender, 48 remaining laboratory fields). No outcome-dependent screening.",
+      "expected_count": 50,
+      "categorical": [
+        "Gender"
+      ],
+      "excluded_physical_1_indexed": [
+        1,
+        2,
+        4,
+        38,
+        46
+      ]
+    },
+    "sex_excluded": {
+      "name": "clinical_without_gender",
+      "base": "retrospective_clinical",
+      "exclude": [
+        "Gender"
+      ],
+      "expected_count": 49,
+      "algorithm": "logistic",
+      "config_policy": "fixed natural primary selection in each outer fold"
+    },
+    "demographic": {
+      "name": "age_gender",
+      "include": [
+        "Age",
+        "Gender"
+      ],
+      "expected_count": 2,
+      "algorithm": "logistic",
+      "config_policy": "fixed natural primary selection in each outer fold"
+    },
+    "protected_attribute_policy": "Nationality is audit-only; Gender is included in primary and removed in prespecified sensitivity. Confirm group labels/codebook and reference categories without outcome-based choices. Both AST columns excluded by physical position, not renamed/averaged or screened using outcomes."
+  },
+  "split": {
+    "unit": "one verified recorded patient ID per row",
+    "seed": 20261229,
+    "outer": {
+      "method": "StratifiedKFold",
+      "n_splits": 5,
+      "shuffle": true,
+      "random_state": 20261229,
+      "each_patient_test_exactly_once": true,
+      "test_sizes_expected": [
+        39,
+        39,
+        39,
+        38,
+        38
+      ]
+    },
+    "within_outer": {
+      "calibration": "StratifiedShuffleSplit(n_splits=1,test_size=0.20,random_state=seed+100*k); split outer development only; k=1..5",
+      "fit": "Remaining outer development group; expected 123 or 124 records",
+      "calibration_size_expected": 31,
+      "inner": "StratifiedKFold(n_splits=3,shuffle=True,random_state=seed+100*k+1) on F only",
+      "constraints": "All F/C/T disjoint. All inner folds contained in F; no test selection; unchanged natural C/T. Preserve private IDs/roles locally only."
+    }
+  },
+  "model_grids": {
+    "dummy": [
+      {
+        "strategy": "prior"
+      }
+    ],
+    "gradient_boosting": [
+      {
+        "learning_rate": 0.03,
+        "max_depth": 2,
+        "n_estimators": 100,
+        "random_state": 20261229
+      },
+      {
+        "learning_rate": 0.03,
+        "max_depth": 3,
+        "n_estimators": 100,
+        "random_state": 20261229
+      },
+      {
+        "learning_rate": 0.1,
+        "max_depth": 2,
+        "n_estimators": 100,
+        "random_state": 20261229
+      },
+      {
+        "learning_rate": 0.1,
+        "max_depth": 3,
+        "n_estimators": 100,
+        "random_state": 20261229
+      },
+      {
+        "learning_rate": 0.03,
+        "max_depth": 2,
+        "n_estimators": 200,
+        "random_state": 20261229
+      },
+      {
+        "learning_rate": 0.03,
+        "max_depth": 3,
+        "n_estimators": 200,
+        "random_state": 20261229
+      },
+      {
+        "learning_rate": 0.1,
+        "max_depth": 2,
+        "n_estimators": 200,
+        "random_state": 20261229
+      },
+      {
+        "learning_rate": 0.1,
+        "max_depth": 3,
+        "n_estimators": 200,
+        "random_state": 20261229
+      }
+    ],
+    "logistic": [
+      {
+        "C": 0.01,
+        "max_iter": 2000,
+        "penalty": "l2",
+        "solver": "lbfgs"
+      },
+      {
+        "C": 0.1,
+        "max_iter": 2000,
+        "penalty": "l2",
+        "solver": "lbfgs"
+      },
+      {
+        "C": 1,
+        "max_iter": 2000,
+        "penalty": "l2",
+        "solver": "lbfgs"
+      },
+      {
+        "C": 10,
+        "max_iter": 2000,
+        "penalty": "l2",
+        "solver": "lbfgs"
+      }
+    ],
+    "random_forest": [
+      {
+        "max_depth": 4,
+        "max_features": "sqrt",
+        "min_samples_leaf": 2,
+        "n_estimators": 300,
+        "random_state": 20261229
+      },
+      {
+        "max_depth": 4,
+        "max_features": "sqrt",
+        "min_samples_leaf": 5,
+        "n_estimators": 300,
+        "random_state": 20261229
+      },
+      {
+        "max_depth": 8,
+        "max_features": "sqrt",
+        "min_samples_leaf": 2,
+        "n_estimators": 300,
+        "random_state": 20261229
+      },
+      {
+        "max_depth": 8,
+        "max_features": "sqrt",
+        "min_samples_leaf": 5,
+        "n_estimators": 300,
+        "random_state": 20261229
+      },
+      {
+        "max_depth": null,
+        "max_features": "sqrt",
+        "min_samples_leaf": 2,
+        "n_estimators": 300,
+        "random_state": 20261229
+      },
+      {
+        "max_depth": null,
+        "max_features": "sqrt",
+        "min_samples_leaf": 5,
+        "n_estimators": 300,
+        "random_state": 20261229
+      }
+    ]
+  },
+  "primary_selection": {
+    "calibration": "sigmoid on unresampled C when each class >=30, otherwise identity and record reason; fit on clipped logits (epsilon 1e-6)",
+    "final_refit": "refit selected config on outer F only",
+    "no_best_test_model_selection": true,
+    "primary": "mean unweighted inner-fold average precision of raw probability predictions; highest wins, first ordered configuration on exact tie",
+    "thresholds": {
+      "primary": 0.5,
+      "secondary": "C-only Youden J; highest threshold among maximizing finite observed probabilities (and 0,1); descriptive, not clinical utility"
+    }
+  },
+  "preprocessing": {
+    "SMOTENC": "impute and encode categories with training-only ordinal codes prior to synthesis; treat categorical missing indicators as categorical; one-hot after synthesis; keep synthesis within active learning fold",
+    "categorical": "training-derived one-hot categories; explicit missing and unknown handling, no arbitrary numeric ordering",
+    "no_fit_on_validation_calibration_test": true,
+    "numeric": "training median, missing indicator for each retained numeric feature; scale numeric only for logistic; drop training-all-missing features and record"
+  },
+  "balancing": {
+    "natural": "PRIMARY",
+    "ROS": "Fixed-config matched natural selection per classifier/fold; replicate minority F rows with replacement to 1:1; seed=seed+100*k+2; never duplicate C/T; preprocessing fit on unresampled F only; no retuning",
+    "dummy": "Natural only",
+    "class_weight_and_SMOTENC": "Not repeated locally; already evaluated in E04."
+  },
+  "calibration": {
+    "rule": "sigmoid on unresampled C when each class >=30, otherwise identity and record reason; fit on clipped logits (epsilon 1e-6)",
+    "anticipated": "Every C has ~31 total records; cannot meet >=30 per class; identity probability mapping, explicitly reported as NOT_CALIBRATED_SMALL_C. Brier and other probability metrics describe raw probabilities.",
+    "threshold_primary": 0.5,
+    "threshold_secondary": "C-only Youden J; highest threshold among maximizing finite observed probabilities (and 0,1); descriptive, not clinical utility",
+    "no_tuning_on_test": true
+  },
+  "runs": {
+    "L01": "Structural preflight, source hash, roles, panel positions, training-only fit audit",
+    "L02": "Natural baseline: dummy, logistic, RF, GB in each of five outer folds; inner tuning natural only",
+    "L03": "Fixed selected natural configuration for logistic, RF, GB with training-only ROS; matched F/C/T",
+    "L04": "Gender and nationality fairness audit for primary-panel natural/ROS models (exclude dummy from parity inference); sex-excluded logistic sensitivity",
+    "L05": "Fixed selected logistic configuration on age+gender only, compare to full primary panel; contextualize previous reported AUC without claiming original cause."
+  },
+  "expected_fit_counts": {
+    "inner_natural_fits": 285,
+    "final_natural": 20,
+    "final_ros": 15,
+    "final_sex_excluded_logistic": 5,
+    "final_demographic_logistic": 5,
+    "total_final_models": 45,
+    "note": "Counts include five dummy models and their three inner fits per fold. Calibration/diagnostics are not classifiers; no test-guided choices."
+  },
+  "estimands": {
+    "clinical_discrimination": "ROC-AUC and noninterpolated average precision on cross-fitted original-record predictions; primary comparison AP; report per-fold and pooled OOF separately; pooled OOF is descriptive of fixed fold-trained models, not an independent held-out cohort.",
+    "classification": "At fixed 0.5 and separately calibration-only Youden J threshold: balanced accuracy, accuracy, adverse sensitivity, specificity, precision, F1; report per-fold counts; undefined metrics flagged.",
+    "probability": "Brier score (raw if identity); calibration intercept/slope only when estimable, labelled descriptive; selected sample, not hospital population risk.",
+    "fairness": "SPD=P(predicted favorable|g)-P(predicted favorable|ref); DI=ratio of those favorable rates; EOD=TPR adverse(g)-TPR adverse(ref); favorable=predicted no adverse outcome",
+    "fairness_support": "total <20 or fewer than 10 denominator-conditioning cases: low support, no inferential claim; zero denominator undefined; missing sensitive values separately counted",
+    "fairness_reference": "Use source-confirmed female vs male reference and source-confirmed nationality category reference; if unavailable report subgroup metrics and omit signed contrasts. Report support/degenerate no adverse predictions and omit inferential claims on unsupported cells.",
+    "contrast_families": [
+      "Natural logistic/RF/GB vs dummy or logistic as designated reference; raw AP",
+      "ROS minus natural at matched config/roles per non-dummy classifier; AP, AUROC, Brier and threshold metrics",
+      "Sex-excluded minus primary logistic and age+gender minus primary logistic; fixed configuration, not separately tuned."
+    ],
+    "uncertainty": "2000 paired within-outer-test-fold participant bootstrap draws of already-computed OOF predictions (sample with replacement separately within each outer fold, concatenate). Percentile 95% intervals; skip undefined draws and require >=90% valid. Conditional descriptive intervals, not retraining variability; overlapping training sets induce dependence; no formal p-value or multiplicity-based superiority/equivalence claims.",
+    "not_allowed": [
+      "Test-driven selection",
+      "Pooled cross-dataset clinical outcome estimand",
+      "Prospective clinical risk claim",
+      "Population prevalence or mortality risk calibration claim",
+      "Treating augmented rows as independent patients",
+      "Reporting patient-level rows or IDs publicly"
+    ]
+  },
+  "reporting": {
+    "share_aggregate_only": [
+      "01_Local_Protocol_and_Source_Check.json",
+      "02_Local_Split_Support.csv",
+      "03_Local_Preprocessing_and_Resampling_Audit.csv",
+      "04_Local_Selected_Configurations.csv",
+      "05_Local_Performance_Per_Fold.csv",
+      "06_Local_Cross_Fitted_Performance_and_Intervals.csv",
+      "07_Local_Matched_Contrasts.csv",
+      "08_Local_Subgroup_Audit.csv",
+      "09_Local_Summary.json"
+    ],
+    "local_private": "ID-level roles, prediction records and model states under PRIVATE_DO_NOT_UPLOAD only if needed, never publish without separate authorization. Document low-support cells and suppress sensitive small cross-tabs from sharing as needed.",
+    "output_folder": "Results/09_Local_Verification_<timestamp>/Share_Reports"
+  },
+  "prior_protocol_sha256": "c97650ad5fdbb792ed1ad674f774d939cf53d7bd6eade5b537662345f663b9c1",
+  "limitations": [
+    "Source clinical study reports selected cases, not a representative mortality sample.",
+    "No predictor-specific availability before outcome established.",
+    "Original 192 vs workbook 193: published study corroborates 193; earlier augmentation generation count remains author-reported, not independently reconstructed.",
+    "Original model's near-perfect performance cannot be causally explained solely from new retrospective comparison.",
+    "Small sample/high predictor count; no model deployment/external transfer conclusion."
+  ]
+}
