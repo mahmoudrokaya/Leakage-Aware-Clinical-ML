@@ -1,0 +1,11 @@
+# Preserve uploaded script and aggregate-report bytes because original SHA-256
+# hashes in the experimental records refer to the exact files.
+* -text
+*.pdf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.zip binary
+*.docx binary
+*.xlsx binary
+*.tiff binary
